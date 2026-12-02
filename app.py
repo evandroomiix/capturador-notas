@@ -192,6 +192,7 @@ if __name__ == "__main__":
                 titulo_app="Lojas Nordestina — Notas & DANFE",
                 arquivo_icone=ico if os.path.exists(ico) else None,
                 arquivo_logo=logo if os.path.exists(logo) else None,
+                niveis_bloqueados={"03", "05", "07", "09", "55", "90", "93", "94", "95", "96", "97", "99"},
             )
             if not user:
                 sys.exit(0)
