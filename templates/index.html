@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Lojas Nordestina — Capturador de Notas e DANFE</title>
+  <script>
+    try {
+      document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem("color-scheme") ?? "light dark";
+    } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Navegação Principal">
+      <div class="brand-box">
+        <img src="{{ url_for('static', filename='img/logo-nord.png') }}" alt="Lojas Nordestina" class="brand-logo" />
+        <div class="brand-meta">
+          <span class="brand-title">Lojas Nordestina</span>
+          <span class="brand-sub">Notas &amp; DANFE SEFAZ</span>
+        </div>
+      </div>
+
+      <div class="nav-section-label">Movimentos</div>
+      <nav class="nav-list" role="tablist" aria-label="Abas">
+        <button type="button" class="nav-btn" role="tab" id="tab-fornec" aria-selected="true" data-tipo="FORNECEDOR">
+          <i data-lucide="truck" class="icon-svg"></i>
+          <span>Fornecedores (Compras)</span>
+        </button>
+        <button type="button" class="nav-btn" role="tab" id="tab-cliente" aria-selected="false" data-tipo="CLIENTE">
+          <i data-lucide="users" class="icon-svg"></i>
+          <span>Clientes (Vendas)</span>
+        </button>
+        <button type="button" class="nav-btn" role="tab" id="tab-danfe" aria-selected="false" data-panel="panel-danfe">
+          <i data-lucide="file-text" class="icon-svg"></i>
+          <span>Visualizar DANFE</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-pill" title="{{ nome_usuario }}">
+          <i data-lucide="user-check" class="icon-svg"></i>
+          <span id="lblUsuarioSidebar">{{ nome_usuario }}</span>
+        </div>
+        <span class="dev-credit">Dev: <strong>Evandro Magno</strong> · v2.1</span>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="filters-bar">
+          <select id="selFilial" class="control" style="max-width:190px;" aria-label="Filial">
+            <option value="">TODAS AS FILIAIS</option>
+          </select>
+          <select id="selOperacao" class="control" style="max-width:180px;" aria-label="Operação">
+            <option value="">Todas Operações</option>
+          </select>
+          <select id="selDias" class="control" style="max-width:155px;" aria-label="Período">
+            <option value="30">Últimos 30 dias</option>
+            <option value="60" selected>Últimos 60 dias</option>
+            <option value="90">Últimos 90 dias</option>
+            <option value="180">Últimos 6 meses</option>
+            <option value="365">Último 1 ano</option>
+            <option value="730">Últimos 2 anos</option>
+            <option value="CUSTOM">Personalizado</option>
+          </select>
+          <input type="date" id="dtInicio" class="control" style="max-width:140px;" hidden />
+          <input type="date" id="dtFim" class="control" style="max-width:140px;" hidden />
+          <input type="text" id="buscaNota" class="control" style="min-width:200px;max-width:280px;" placeholder="Nota, chave, CNPJ/CPF ou nome..." />
+          <button type="button" id="btnBuscar" class="btn btn-primary">
+            <i data-lucide="search" class="icon-svg"></i>
+            <span>Buscar</span>
+          </button>
+        </div>
+
+        <div class="actions-bar">
+          <button type="button" id="btnThemeToggle" class="btn btn-icon" title="Alternar tema Claro / Escuro" aria-label="Alternar tema">
+            <span class="icon-moon"><i data-lucide="moon" class="icon-svg"></i></span>
+            <span class="icon-sun"><i data-lucide="sun" class="icon-svg"></i></span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content-wrap" id="mainContent">
+        <div id="statusBanner" class="status-banner" role="alert"></div>
+
+        <!-- LISTA DE NOTAS -->
+        <section id="panel-notas" role="tabpanel">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title" id="lblTituloLista">Notas de Fornecedores (Compras) — clique para selecionar, duplo clique para abrir DANFE</h2>
+              <span class="text-muted" id="lblQtdNotas">0 nota(s)</span>
+            </div>
+            <div class="table-wrapper" style="max-height:calc(100dvh - 265px);min-height:420px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Filial</th>
+                    <th>Emissão</th>
+                    <th>Número</th>
+                    <th>OP</th>
+                    <th id="colParte">Fornecedor / Razão Social</th>
+                    <th>CNPJ / CPF</th>
+                    <th class="num">Valor Total</th>
+                    <th>Chave de Acesso (44 dígitos)</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyNotas"></tbody>
+              </table>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:12px;margin-top:12px;border-top:1px solid var(--border);">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" id="btnVisualizar" class="btn btn-primary" disabled>
+                  <i data-lucide="eye" class="icon-svg"></i>
+                  <span>Visualizar DANFE</span>
+                </button>
+                <button type="button" id="btnBaixar" class="btn" disabled>
+                  <i data-lucide="file-down" class="icon-svg"></i>
+                  <span>Baixar PDF</span>
+                </button>
+                <button type="button" id="btnCopiar" class="btn" disabled>
+                  <i data-lucide="copy" class="icon-svg"></i>
+                  <span>Copiar Chave</span>
+                </button>
+              </div>
+              <button type="button" id="btnExcel" class="btn">
+                <i data-lucide="file-spreadsheet" class="icon-svg"></i>
+                <span>Exportar Planilha (.xlsx)</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- VISUALIZADOR DANFE -->
+        <section id="panel-danfe" role="tabpanel" hidden>
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title" id="lblDanfeTitulo">DANFE Padrão SEFAZ</h2>
+              <div style="display:flex;gap:8px;">
+                <button type="button" id="btnVoltarNotas" class="btn">Voltar às Notas</button>
+                <button type="button" id="btnBaixarDanfeTab" class="btn btn-primary">Baixar PDF</button>
+              </div>
+            </div>
+            <iframe id="iframeDanfe" title="DANFE PDF" style="width:100%;height:calc(100dvh - 230px);border:1px solid var(--border);border-radius:8px;background:#fff;"></iframe>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
