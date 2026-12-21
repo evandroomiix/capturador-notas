@@ -5,6 +5,11 @@ Lojas Nordestina
 
 import os
 
+# Versão oficial e repositório de releases (fonte única da verdade)
+APP_VERSION = "2.2.0"
+GITHUB_REPO = "evandroomiix/capturador-notas"
+EXE_ASSET_NAME = "Capturador_Notas.exe"
+
 DB_CONFIG = {
     'host': os.getenv('DB_HOST', '192.168.94.2'),
     'port': int(os.getenv('DB_PORT', 5432)),

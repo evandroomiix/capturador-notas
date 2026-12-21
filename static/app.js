@@ -3,6 +3,8 @@ const fmtBRL = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency"
 let tipoAtual = "FORNECEDOR";
 let notas = [];
 let notaSel = null;
+let updateInfo = null;
+let updatePollTimer = null;
 
 document.addEventListener("DOMContentLoaded", () => {
   if (window.lucide) lucide.createIcons();
@@ -37,6 +39,8 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnBaixarDanfeTab").addEventListener("click", baixarDanfe);
   document.getElementById("btnCopiar").addEventListener("click", copiarChave);
   document.getElementById("btnExcel").addEventListener("click", exportarExcel);
+
+  initUpdater();
 });
 
 function initThemeToggle() {
@@ -86,6 +90,10 @@ async function carregarInit() {
   try {
     const res = await fetch("/api/init");
     const d = await res.json();
+    if (d.app_version) {
+      const lblVer = document.getElementById("lblAppVersion");
+      if (lblVer) lblVer.textContent = `v${d.app_version}`;
+    }
     const selF = document.getElementById("selFilial");
     selF.innerHTML = `<option value="">TODAS AS FILIAIS</option>` + (d.filiais || []).map((f) => `<option value="${f.id}">${f.nome}</option>`).join("");
     const selO = document.getElementById("selOperacao");
@@ -191,4 +199,148 @@ async function exportarExcel() {
     a.download = `Notas_${tipoAtual}.xlsx`;
     a.click();
   } catch (e) { showMsg(e.message); }
+}
+
+/* ==========================================================================
+   AUTO-UPDATER (GitHub Releases)
+   ========================================================================== */
+function initUpdater() {
+  const btnCheck = document.getElementById("btnCheckUpdate");
+  const btnPill = document.getElementById("btnUpdatePill");
+  const btnClose = document.getElementById("btnCloseUpdateDlg");
+  const btnLater = document.getElementById("btnUpdateLater");
+  const btnNow = document.getElementById("btnUpdateNow");
+  const dlg = document.getElementById("dlgUpdate");
+
+  btnCheck?.addEventListener("click", () => verificarAtualizacao(true));
+  btnPill?.addEventListener("click", () => abrirModalAtualizacao());
+  btnClose?.addEventListener("click", () => dlg?.close());
+  btnLater?.addEventListener("click", () => dlg?.close());
+  btnNow?.addEventListener("click", iniciarAtualizacao);
+
+  // Checa automaticamente ao abrir e depois a cada 30 minutos
+  setTimeout(() => verificarAtualizacao(false), 1800);
+  setInterval(() => verificarAtualizacao(false), 30 * 60 * 1000);
+}
+
+async function verificarAtualizacao(manual = false) {
+  try {
+    const res = await fetch("/api/update/check");
+    const d = await res.json();
+    if (d.current_version) {
+      const lblVer = document.getElementById("lblAppVersion");
+      if (lblVer) lblVer.textContent = `v${d.current_version}`;
+    }
+    if (!d.ok) {
+      if (manual) showMsg(d.error || "Não foi possível verificar atualizações.");
+      return;
+    }
+    if (d.has_update) {
+      updateInfo = d;
+      const pill = document.getElementById("btnUpdatePill");
+      const lblPill = document.getElementById("lblUpdatePill");
+      if (pill && lblPill) {
+        lblPill.textContent = `Atualizar p/ v${d.latest_version}`;
+        pill.hidden = false;
+      }
+      abrirModalAtualizacao();
+    } else if (manual) {
+      showMsg(`Você já está na versão mais recente (v${d.current_version}).`, false);
+    }
+  } catch (e) {
+    if (manual) showMsg("Erro ao consultar servidor de atualizações.");
+  }
+}
+
+function abrirModalAtualizacao() {
+  if (!updateInfo) return;
+  const dlg = document.getElementById("dlgUpdate");
+  if (!dlg) return;
+
+  document.getElementById("lblUpdateCurrent").textContent = `v${updateInfo.current_version}`;
+  document.getElementById("lblUpdateNew").textContent = `v${updateInfo.latest_version}`;
+
+  const notesBox = document.getElementById("boxUpdateNotes");
+  const notesText = document.getElementById("lblUpdateNotes");
+  if (updateInfo.notes) {
+    notesText.textContent = updateInfo.notes;
+    notesBox.hidden = false;
+  } else {
+    notesBox.hidden = true;
+  }
+
+  document.getElementById("boxUpdateError").hidden = true;
+  document.getElementById("boxUpdateError").textContent = "";
+  if (window.lucide) lucide.createIcons();
+
+  if (!dlg.open) dlg.showModal();
+}
+
+async function iniciarAtualizacao() {
+  if (!updateInfo) return;
+  const btnNow = document.getElementById("btnUpdateNow");
+  const btnLater = document.getElementById("btnUpdateLater");
+  const errBox = document.getElementById("boxUpdateError");
+  const progBox = document.getElementById("boxUpdateProgress");
+
+  btnNow.disabled = true;
+  btnLater.disabled = true;
+  errBox.hidden = true;
+  progBox.hidden = false;
+  document.getElementById("lblUpdateStatus").textContent = "Iniciando download...";
+  document.getElementById("lblUpdatePct").textContent = "0%";
+  document.getElementById("barUpdateProgress").style.width = "0%";
+
+  try {
+    const res = await fetch("/api/update/install", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        download_url: updateInfo.download_url,
+        target_version: updateInfo.latest_version,
+      }),
+    });
+    const d = await res.json();
+    if (!d.ok) throw new Error(d.error || "Não foi possível iniciar a atualização.");
+    iniciarPollingAtualizacao();
+  } catch (e) {
+    errBox.textContent = e.message;
+    errBox.hidden = false;
+    btnNow.disabled = false;
+    btnLater.disabled = false;
+  }
+}
+
+function iniciarPollingAtualizacao() {
+  if (updatePollTimer) clearInterval(updatePollTimer);
+  const btnNow = document.getElementById("btnUpdateNow");
+  const btnLater = document.getElementById("btnUpdateLater");
+  const errBox = document.getElementById("boxUpdateError");
+
+  updatePollTimer = setInterval(async () => {
+    try {
+      const res = await fetch("/api/update/status");
+      const st = await res.json();
+      const pct = Math.max(0, Math.min(100, Number(st.progress || 0)));
+      document.getElementById("lblUpdatePct").textContent = `${pct}%`;
+      document.getElementById("barUpdateProgress").style.width = `${pct}%`;
+      if (st.message) {
+        document.getElementById("lblUpdateStatus").textContent = st.message;
+      }
+      if (st.status === "ready_to_restart") {
+        clearInterval(updatePollTimer);
+        updatePollTimer = null;
+        document.getElementById("lblUpdateStatus").textContent = "Atualização concluída! Reiniciando o aplicativo...";
+      } else if (st.status === "error") {
+        clearInterval(updatePollTimer);
+        updatePollTimer = null;
+        errBox.textContent = st.error || "Erro durante a atualização.";
+        errBox.hidden = false;
+        btnNow.disabled = false;
+        btnLater.disabled = false;
+      }
+    } catch (e) {
+      // Quando o app encerra para reiniciar, o fetch falha — comportamento esperado
+    }
+  }, 500);
 }

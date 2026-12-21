@@ -22,6 +22,7 @@ import config
 import database
 import danfe_service
 import gerador_danfe
+import updater
 
 if getattr(sys, "frozen", False):
     BASE_DIR = sys._MEIPASS
@@ -52,7 +53,7 @@ def _ser_row(r: dict) -> dict:
 @app.route("/")
 def index():
     nome = (USUARIO_LOGADO or {}).get("nome", "Operador")
-    return render_template("index.html", nome_usuario=nome)
+    return render_template("index.html", nome_usuario=nome, app_version=config.APP_VERSION)
 
 
 @app.route("/api/init")
@@ -64,6 +65,7 @@ def api_init():
         fil_padrao = "00"
     return jsonify({
         "ok": True,
+        "app_version": config.APP_VERSION,
         "filiais": filiais,
         "operacoes": operacoes,
         "usuario": {
@@ -71,6 +73,26 @@ def api_init():
             "filial_padrao": fil_padrao,
         },
     })
+
+
+@app.route("/api/update/check")
+def api_update_check():
+    return jsonify(updater.verificar_atualizacao())
+
+
+@app.route("/api/update/install", methods=["POST"])
+def api_update_install():
+    data = request.get_json(silent=True) or {}
+    download_url = str(data.get("download_url") or "").strip() or None
+    target_version = str(data.get("target_version") or "").strip() or None
+    res = updater.iniciar_atualizacao(download_url=download_url, target_version=target_version)
+    status_code = 200 if res.get("ok") else 400
+    return jsonify(res), status_code
+
+
+@app.route("/api/update/status")
+def api_update_status():
+    return jsonify({"ok": True, **updater.obter_status_atualizacao()})
 
 
 @app.route("/api/notas")

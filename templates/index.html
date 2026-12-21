@@ -49,7 +49,9 @@
           <i data-lucide="user-check" class="icon-svg"></i>
           <span id="lblUsuarioSidebar">{{ nome_usuario }}</span>
         </div>
-        <span class="dev-credit">Dev: <strong>Evandro Magno</strong> · v2.1</span>
+        <button type="button" id="btnCheckUpdate" class="dev-credit dev-credit-btn" title="Clique para verificar atualizações">
+          Dev: <strong>Evandro Magno</strong> · <span id="lblAppVersion">v{{ app_version }}</span>
+        </button>
       </div>
     </aside>
 
@@ -81,6 +83,10 @@
         </div>
 
         <div class="actions-bar">
+          <button type="button" id="btnUpdatePill" class="btn btn-update-pill" hidden title="Nova versão disponível">
+            <i data-lucide="download-cloud" class="icon-svg"></i>
+            <span id="lblUpdatePill">Nova versão</span>
+          </button>
           <button type="button" id="btnThemeToggle" class="btn btn-icon" title="Alternar tema Claro / Escuro" aria-label="Alternar tema">
             <span class="icon-moon"><i data-lucide="moon" class="icon-svg"></i></span>
             <span class="icon-sun"><i data-lucide="sun" class="icon-svg"></i></span>
@@ -155,6 +161,55 @@
       </main>
     </div>
   </div>
+
+  <!-- MODAL DE ATUALIZAÇÃO -->
+  <dialog id="dlgUpdate" class="update-dialog" aria-labelledby="dlgUpdateTitle">
+    <div class="update-dialog-head">
+      <div class="update-dialog-title-wrap">
+        <span class="update-icon-badge" aria-hidden="true">
+          <i data-lucide="sparkles" class="icon-svg"></i>
+        </span>
+        <div>
+          <span class="badge badge-success">Nova versão disponível</span>
+          <h3 id="dlgUpdateTitle" class="update-title">Atualização do Capturador de Notas</h3>
+        </div>
+      </div>
+      <button type="button" id="btnCloseUpdateDlg" class="btn btn-icon" aria-label="Fechar">
+        <i data-lucide="x" class="icon-svg"></i>
+      </button>
+    </div>
+
+    <div class="update-version-row tabular">
+      <span class="version-chip version-old" id="lblUpdateCurrent">v{{ app_version }}</span>
+      <i data-lucide="arrow-right" class="icon-svg text-muted"></i>
+      <span class="version-chip version-new" id="lblUpdateNew">v-</span>
+    </div>
+
+    <div class="update-notes-box" id="boxUpdateNotes" hidden>
+      <div class="update-notes-label">Novidades desta versão</div>
+      <pre class="update-notes-text" id="lblUpdateNotes"></pre>
+    </div>
+
+    <div class="update-progress-wrap" id="boxUpdateProgress" hidden>
+      <div class="update-progress-meta">
+        <span id="lblUpdateStatus">Baixando nova versão...</span>
+        <span class="tabular" id="lblUpdatePct">0%</span>
+      </div>
+      <div class="update-progress-track">
+        <div class="update-progress-bar" id="barUpdateProgress" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="update-error-msg" id="boxUpdateError" hidden role="alert"></div>
+
+    <div class="update-dialog-actions">
+      <button type="button" id="btnUpdateLater" class="btn">Lembrar depois</button>
+      <button type="button" id="btnUpdateNow" class="btn btn-primary">
+        <i data-lucide="download" class="icon-svg"></i>
+        <span>Atualizar agora</span>
+      </button>
+    </div>
+  </dialog>
 
   <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
