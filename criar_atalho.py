@@ -11,9 +11,9 @@ def criar_atalho():
     bat_path = os.path.join(app_dir, "INICIAR_APP.bat")
     shortcut_path = os.path.join(desktop, "iCompany - Notas de Compras e DANFE.lnk")
     
-    icon_path = r"C:\Program Files (x86)\InfoCom\iCompany\iCompany.ico"
+    icon_path = os.path.join(app_dir, "static", "img", "danfe.ico")
     if not os.path.exists(icon_path):
-        icon_path = os.path.join(app_dir, "assets", "logo_ln_icon.png")
+        icon_path = os.path.join(app_dir, "assets", "danfe.ico")
 
     ps_cmd = f"""
     $WshShell = New-Object -ComObject WScript.Shell

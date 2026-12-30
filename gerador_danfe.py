@@ -275,7 +275,8 @@ def gerar_danfe_pdf(c_chave_interna: str, tipo_movimento: str = 'FORNECEDOR', ca
         return False, erro
 
     if not caminho_saida:
-        fd, caminho_saida = tempfile.mkstemp(prefix=f"DANFE_{dados['numero'].replace('.', '')}_", suffix=".pdf")
+        ts = datetime.now().strftime("%d-%m-%Y_%H%M%S")
+        fd, caminho_saida = tempfile.mkstemp(prefix=f"DANFE_{dados['numero'].replace('.', '')}_{ts}_", suffix=".pdf")
         os.close(fd)
 
     c = canvas.Canvas(caminho_saida, pagesize=A4)

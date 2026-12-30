@@ -6,7 +6,7 @@ Lojas Nordestina
 import os
 
 # Versão oficial e repositório de releases (fonte única da verdade)
-APP_VERSION = "2.2.0"
+APP_VERSION = "2.3.0"
 GITHUB_REPO = "evandroomiix/capturador-notas"
 EXE_ASSET_NAME = "Capturador_Notas.exe"
 

@@ -132,11 +132,12 @@ def api_danfe_pdf():
         gerador_danfe.gerar_danfe_pdf(chave, tipo_movimento=tipo, caminho_saida=tmp)
         with open(tmp, "rb") as f:
             buf = io.BytesIO(f.read())
+        ts = datetime.now().strftime("%d-%m-%Y_%H%M%S")
         return send_file(
             buf,
             mimetype="application/pdf",
             as_attachment=dl,
-            download_name=f"DANFE_{chave}.pdf",
+            download_name=f"DANFE_{chave}_{ts}.pdf",
         )
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
@@ -217,7 +218,7 @@ if __name__ == "__main__":
     if not args.no_login:
         try:
             from auth_icompany import solicitar_login_icompany
-            ico = os.path.join(BASE_DIR, "static", "img", "icone_nordestina.ico")
+            ico = os.path.join(BASE_DIR, "static", "img", "danfe.ico")
             logo = os.path.join(BASE_DIR, "static", "img", "logo-nord.png")
             user = solicitar_login_icompany(
                 titulo_app="Lojas Nordestina — Notas & DANFE",

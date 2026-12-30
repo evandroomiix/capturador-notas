@@ -168,10 +168,20 @@ window.visualizarDanfe = function () {
   mostrarPainel("panel-danfe");
 };
 
-function baixarDanfe() {
+async function baixarDanfe() {
   if (!notaSel) return;
   const ci = getChaveInterna(notaSel);
-  window.location.href = `/api/danfe/pdf?chave_interna=${encodeURIComponent(ci)}&tipo=${tipoAtual}&download=1`;
+  lnShowExportOverlay("Gerando DANFE em PDF...", "Aguarde enquanto preparamos o documento.");
+  try {
+    const res = await fetch(`/api/danfe/pdf?chave_interna=${encodeURIComponent(ci)}&tipo=${tipoAtual}&download=1`);
+    if (!res.ok) {
+      let msg = `Falha ao gerar DANFE (${res.status}).`;
+      try { const d = await res.json(); if (d?.error) msg = d.error; } catch {}
+      throw new Error(msg);
+    }
+    await lnDownloadResponse(res, `DANFE_${ci}.pdf`);
+  } catch (e) { showMsg(e.message); }
+  finally { lnHideExportOverlay(); }
 }
 
 async function copiarChave() {
@@ -186,6 +196,7 @@ async function copiarChave() {
 
 async function exportarExcel() {
   if (!notas.length) return showMsg("Nenhuma nota listada para exportar.");
+  lnShowExportOverlay("Gerando Excel...", "Aguarde enquanto preparamos a planilha.");
   try {
     const res = await fetch("/api/excel", {
       method: "POST",
@@ -193,12 +204,9 @@ async function exportarExcel() {
       body: JSON.stringify({ notas, tipo: tipoAtual }),
     });
     if (!res.ok) throw new Error((await res.json()).error || "Erro ao exportar Excel");
-    const blob = await res.blob();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `Notas_${tipoAtual}.xlsx`;
-    a.click();
+    await lnDownloadResponse(res, `Notas_${tipoAtual}.xlsx`);
   } catch (e) { showMsg(e.message); }
+  finally { lnHideExportOverlay(); }
 }
 
 /* ==========================================================================
@@ -343,4 +351,58 @@ function iniciarPollingAtualizacao() {
       // Quando o app encerra para reiniciar, o fetch falha — comportamento esperado
     }
   }, 500);
+}
+
+
+/* === Helper Global de Animação de Exportação === */
+function lnEnsureExportOverlay() {
+  let el = document.getElementById("lnExportOverlay");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "lnExportOverlay";
+    el.className = "ln-export-overlay";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    el.innerHTML = `
+      <div class="ln-export-card">
+        <div class="ln-export-ring" aria-hidden="true"></div>
+        <p class="ln-export-title" id="lnExportTitle">Gerando arquivo...</p>
+        <p class="ln-export-sub" id="lnExportSub">Aguarde, isso pode levar alguns segundos.</p>
+        <div class="ln-export-bar" aria-hidden="true"></div>
+      </div>`;
+    document.body.appendChild(el);
+  }
+  return el;
+}
+function lnShowExportOverlay(title, sub) {
+  const el = lnEnsureExportOverlay();
+  const t = el.querySelector("#lnExportTitle");
+  const s = el.querySelector("#lnExportSub");
+  if (t) t.textContent = title || "Gerando arquivo...";
+  if (s) s.textContent = sub || "Aguarde, isso pode levar alguns segundos.";
+  el.classList.add("is-visible");
+}
+function lnHideExportOverlay() {
+  const el = document.getElementById("lnExportOverlay");
+  if (el) el.classList.remove("is-visible");
+}
+function lnExtractFilename(res, fallback) {
+  const disp = res.headers.get("Content-Disposition") || "";
+  const mUtf = disp.match(/filename\*=UTF-8''([^;]+)/i);
+  if (mUtf) return decodeURIComponent(mUtf[1]);
+  const mPlain = disp.match(/filename="?([^";]+)"?/i);
+  if (mPlain) return mPlain[1];
+  return fallback;
+}
+async function lnDownloadResponse(res, fallbackName) {
+  const filename = lnExtractFilename(res, fallbackName);
+  const blob = await res.blob();
+  const blobUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = blobUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
 }
